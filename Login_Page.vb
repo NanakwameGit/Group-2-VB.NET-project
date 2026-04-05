@@ -1,4 +1,8 @@
 ﻿Public Class Login_Page
+    Private Sub Login_Page_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        ConnectToDB.InitializeDatabase()
+    End Sub
+
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         Me.Hide()
         New_User.Show()
@@ -12,7 +16,7 @@
 
         If String.IsNullOrWhiteSpace(txtSId.Text.ToString) Then
             flag = False
-            err = "Enter the School Id"
+            err = "Enter your User ID"
         End If
 
         If String.IsNullOrWhiteSpace(txtPasswd.Text.ToString) Then
@@ -22,20 +26,20 @@
 
         If flag Then
             connect.Connect()
-            Dim query As String = "select count(*) as c,plan_id,first_name,Last_name from library.users where s_id='" & txtSId.Text.ToString & "' and password='" & txtPasswd.Text.ToString & "';"
-            Dim result As Odbc.OdbcDataReader
+            Dim query As String = "select count(*) as c,plan_id,first_name,Last_name,user_type from users where s_id='" & txtSId.Text.ToString & "' and password='" & txtPasswd.Text.ToString & "';"
+            Dim result As System.Data.SQLite.SQLiteDataReader
 
             result = connect.ExecuteQuery(query)
             result.Read()
             Dim count As Integer = result("c")
 
             If count <> 1 Then
-                MessageBox.Show("School Id or Password is incorrect", "Error Message", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                MessageBox.Show("User ID or Password is incorrect", "Error Message", MessageBoxButtons.OK, MessageBoxIcon.Error)
                 txtSId.Clear()
                 txtPasswd.Clear()
             Else
                 Me.Hide()
-                If txtSId.Text.ToLower.Contains("s") Then
+                If result("user_type").ToString() = "Student" Then
                     Home_Page.Show()
                     Home_Page.lbV.Text = result("plan_id")
                     Home_Page.lbName.Text = "Welcome " & result("first_name") & " " & result("last_name")

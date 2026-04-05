@@ -12,14 +12,16 @@
         Dim connect As New ConnectToDB
         dgBook.Rows.Clear()
 
-        If String.IsNullOrWhiteSpace(txtBookName.Text.ToString) = False Then
-            query = "select book_name,publisher,copies,bookId from library.books where book_name like '%" & txtBookName.Text.ToString & "%';"
+        If Not String.IsNullOrWhiteSpace(txtBookName.Text) Then
+            query = "SELECT book_name, publisher, copies, bookId FROM books WHERE book_name LIKE '%" & txtBookName.Text.Trim() & "%';"
+        ElseIf cbDept.SelectedItem IsNot Nothing Then
+            query = "SELECT book_name, publisher, copies, bookId FROM books WHERE dept='" & cbDept.SelectedItem.ToString() & "';"
         Else
-            query = "select book_name,publisher,copies,bookId from library.books where dept='" & cbDept.SelectedItem.ToString & "';"
+            query = "SELECT book_name, publisher, copies, bookId FROM books;"
         End If
 
         connect.Connect()
-        Dim result As Odbc.OdbcDataReader = connect.ExecuteQuery(query)
+        Dim result As System.Data.SQLite.SQLiteDataReader = connect.ExecuteQuery(query)
         Dim i As Integer = 0
 
         While result.Read
@@ -39,21 +41,27 @@
 
         Dim connect As New ConnectToDB
         Dim query As String = ""
-        Dim result As Odbc.OdbcDataReader
+        Dim result As System.Data.SQLite.SQLiteDataReader
 
         connect.Connect()
 
-        query = "select count from library.plan where plan_id=" & lbV.Text.ToString & ";"
+        query = "select count from plan where plan_id=" & lbV.Text.ToString & ";"
         result = connect.ExecuteQuery(query)
         result.Read()
         Dim allowCount As Integer = result("count")
 
-        query = "select count(*) as c from library.borrow where s_id='" & Login_Page.txtSId.Text.ToString & "' and flag=0;"
+        query = "select count(*) as c from borrow where s_id='" & Login_Page.txtSId.Text.ToString & "' and flag=0;"
         result = connect.ExecuteQuery(query)
         result.Read()
         Dim usedCount As Integer = result("c")
 
         If allowCount > usedCount Then
+
+            If dgBook.CurrentCell Is Nothing Then
+                MessageBox.Show("Please select a book from the list first.", "No Selection", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+                connect.DisConnect()
+                Exit Sub
+            End If
 
             Dim id As Integer = dgBook.Rows(dgBook.CurrentCell.RowIndex).Cells(0).Value
             Dim copies As Integer = dgBook.Rows(dgBook.CurrentCell.RowIndex).Cells(3).Value
@@ -63,14 +71,14 @@
                 notify = rcBox.Text.ToString & vbNewLine & notify
                 rcBox.Text = notify
 
-                query = "insert into library.borrow values ('" & Login_Page.txtSId.Text.ToString & "'," & id & ",CURRENT_TIMESTAMP,date_add(now(), interval 7 day),0,'" & notify & "');"
+                query = "insert into borrow values ('" & Login_Page.txtSId.Text.ToString & "'," & id & ",CURRENT_TIMESTAMP,datetime('now', '+7 days'),0,'" & notify & "');"
                 Dim count As Integer = connect.ExecuteQuery(query)
 
                 If count <> 1 Then
                     MessageBox.Show("Issue in database Insertion", "Error Message", MessageBoxButtons.OK, MessageBoxIcon.Error)
                 End If
 
-                query = "update library.books set books.copies=" & copies - 1 & " where bookId=" & id & ""
+                query = "update books set copies=" & copies - 1 & " where bookId=" & id & ""
                 count = connect.ExecuteQuery(query)
 
                 If count <> 1 Then
@@ -91,34 +99,36 @@
     Private Sub Home_Page_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
         Dim connect As New ConnectToDB
-        Dim query As String = "select notificartion from library.borrow where s_id='" & Login_Page.txtSId.Text.ToString & "'"
+        Dim query As String = "select notificartion from borrow where s_id='" & Login_Page.txtSId.Text.ToString & "'"
         connect.Connect()
-        Dim result As Odbc.OdbcDataReader = connect.ExecuteQuery(query)
+        Dim result As System.Data.SQLite.SQLiteDataReader = connect.ExecuteQuery(query)
 
         While result.Read
             rcBox.Text = result("notificartion")
         End While
 
-        query = "select dept from library.books group by dept"
+        query = "select dept from books group by dept"
         result = connect.ExecuteQuery(query)
 
         While result.Read
             cbDept.Items.Add(result("dept"))
         End While
 
+        connect.DisConnect()
+        btnSearch_Click(Nothing, Nothing)
     End Sub
 
     Private Sub btnReturn_Click(sender As Object, e As EventArgs) Handles btnReturn.Click
 
         Dim connect As New ConnectToDB
         Dim query As String = ""
-        Dim result As Odbc.OdbcDataReader
+        Dim result As System.Data.SQLite.SQLiteDataReader
 
         If String.IsNullOrWhiteSpace(txtReturn.Text.ToString) Then
             MessageBox.Show("Enter the book number to return the book", "information message", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         Else
             connect.Connect()
-            query = "select copies,book_name from library.books where bookId=" & txtReturn.Text.ToString & ""
+            query = "select copies,book_name from books where bookId=" & txtReturn.Text.ToString & ""
             result = connect.ExecuteQuery(query)
             result.Read()
             Dim copies As Integer = result("copies")
@@ -128,7 +138,7 @@
 
             notify = notify & vbNewLine & "**Thank you for returning the " & name & " book"
 
-            query = "update library.borrow set borrow.flag=1,borrow.notificartion='" & notify & "' where s_id='" & Login_Page.txtSId.Text.ToString & "' and book_id=" & txtReturn.Text.ToString & ""
+            query = "update borrow set flag=1,notificartion='" & notify & "' where s_id='" & Login_Page.txtSId.Text.ToString & "' and book_id=" & txtReturn.Text.ToString & ""
             count = connect.ExecuteQuery(query)
             If count <> 1 Then
                 MessageBox.Show("You didn't borrow the " & name & " book", "Error Message", MessageBoxButtons.OK, MessageBoxIcon.Error)
@@ -136,7 +146,7 @@
                 MessageBox.Show("Thank you for returning the " & name & " book", "information message", MessageBoxButtons.OK, MessageBoxIcon.Information)
                 rcBox.Text = notify
 
-                query = "update library.books set books.copies=" & copies + 1 & " where bookId=" & txtReturn.Text.ToString & ""
+                query = "update books set copies=" & copies + 1 & " where bookId=" & txtReturn.Text.ToString & ""
                 count = connect.ExecuteQuery(query)
                 If count <> 1 Then
                     MessageBox.Show("Issue in database update", "Error Message", MessageBoxButtons.OK, MessageBoxIcon.Error)

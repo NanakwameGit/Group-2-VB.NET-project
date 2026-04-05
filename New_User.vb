@@ -18,9 +18,9 @@
         If String.IsNullOrWhiteSpace(txtEmail.Text.ToString) Then
             flag = False
             errorMsg = errorMsg & vbNewLine & "Enter the Email id"
-        ElseIf txtEmail.Text.Contains("@school.edu") = False Then
+        ElseIf txtEmail.Text.Contains("@") = False Then
             flag = False
-            errorMsg = errorMsg & vbNewLine & "Email id should be school email id"
+            errorMsg = errorMsg & vbNewLine & "Enter a valid email address"
         End If
 
         If String.IsNullOrWhiteSpace(txtPasswd.Text.ToString) Then
@@ -33,16 +33,15 @@
 
         If String.IsNullOrWhiteSpace(txtSId.Text.ToString) Then
             flag = False
-            errorMsg = errorMsg & vbNewLine & "Enter the School Id"
-        ElseIf txtSId.Text.Length < 6 Then
-            flag = False
-            errorMsg = errorMsg & vbNewLine & "School Id is invalid"
-        ElseIf txtSId.Text.ToLower.Contains("a") = False And txtSId.Text.ToLower.Contains("s") = False Then
-            flag = False
-            errorMsg = errorMsg & vbNewLine & "School Id is invalid"
+            errorMsg = errorMsg & vbNewLine & "Enter your User ID"
         End If
 
-        If txtSId.Text.ToLower.Contains("s") Then
+        If String.IsNullOrWhiteSpace(cbRole.Text) Then
+            flag = False
+            errorMsg = errorMsg & vbNewLine & "Select the account type"
+        End If
+
+        If cbRole.Text = "Member" Then
             If String.IsNullOrWhiteSpace(cbPlan.Text.ToString) Then
                 flag = False
                 errorMsg = errorMsg & vbNewLine & "Select the plan"
@@ -52,8 +51,9 @@
         If flag Then
             connect.Connect()
 
-            Dim query As String = "select count(*) as c from library.users where s_id='" & txtSId.Text.ToString & "' and password='" & txtPasswd.Text.ToString & "';"
-            Dim result As Odbc.OdbcDataReader
+            Dim query As String = "select count(*) as c from users where s_id='" & txtSId.Text.ToString & "' and password='" & txtPasswd.Text.ToString & "';"
+            Dim result As System.Data.SQLite.SQLiteDataReader
+
             result = connect.ExecuteQuery(query)
             result.Read()
             Dim c As Integer = result("c")
@@ -61,14 +61,14 @@
                 Dim temp As String = ""
                 Dim count As Integer = 0
 
-                If txtSId.Text.ToLower.Contains("a") Then
+                If cbRole.Text = "Staff" Then
                     temp = "Staff"
                 Else
                     temp = "Student"
                     count = cbPlan.SelectedIndex + 1
                 End If
 
-                query = "insert into library.users values ('" & txtSId.Text.ToString & "','" & txtPasswd.Text.ToString & "', '" & txtFirst.Text.ToString & "', '" & txtLast.Text.ToString & "', '" & txtEmail.Text.ToString & "', " & count & ",'" & temp & "');"
+                query = "insert into users values ('" & txtSId.Text.ToString & "','" & txtPasswd.Text.ToString & "', '" & txtFirst.Text.ToString & "', '" & txtLast.Text.ToString & "', '" & txtEmail.Text.ToString & "', " & count & ",'" & temp & "');"
                 Dim value As Integer = connect.ExecuteQuery(query)
                 If value <> 1 Then
                     MessageBox.Show("Issues while inserting values into DB", "Error message", MessageBoxButtons.OK, MessageBoxIcon.Error)
@@ -100,9 +100,8 @@
         Login_Page.Show()
     End Sub
 
-    Private Sub txtSId_TextChanged(sender As Object, e As EventArgs) Handles txtSId.Leave
-        txtSId.Text = txtSId.Text.ToUpper()
-        If txtSId.Text.ToLower.Contains("a") Then
+    Private Sub cbRole_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cbRole.SelectedIndexChanged
+        If cbRole.Text = "Staff" Then
             Label8.Hide()
             cbPlan.Hide()
         Else
